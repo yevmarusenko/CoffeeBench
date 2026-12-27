@@ -64,13 +64,21 @@ def steps(d: str, agent: str = "roaster_A") -> tuple[int, int]:
     return n, dm
 
 
+def main_runs(model: str) -> list[str]:
+    """Take one completed run per seed, preferring hb_mf1 like mf_cost_score.collect."""
+    pattern = ROOT / f"results/hb_mf[12]/PersonaSonnet55-mswe/{model}/{MAIN_CFG}/seed_*"
+    by_seed = {}
+    for d in sorted(glob.glob(str(pattern))):
+        if Path(d, "run.json").exists():
+            by_seed.setdefault(Path(d).name, d)
+    return list(by_seed.values())
+
+
 def main_table() -> None:
     rows = []
     for m in LLM + ["heuristicv2", "passive"]:
-        ds = sorted(glob.glob(str(ROOT / f"results/hb_mf[12]/PersonaSonnet55-mswe/{m}/{MAIN_CFG}/seed_*")))
-        ds = [d for d in ds if Path(d, "run.json").exists()]
-        lo = [d for d in sorted(glob.glob(str(ROOT / f"results/hb_mf[12]/PersonaSonnet55-mswe/{m}-min/{MAIN_CFG}/seed_*")))
-              if Path(d, "run.json").exists()]
+        ds = main_runs(m)
+        lo = main_runs(f"{m}-min")
         ni, rev, gm, act, dms, cost = [], [], [], [], [], []
         for d in ds:
             a = load(d)["result"]["agents"]["roaster_A"]
@@ -113,8 +121,7 @@ def effort_table(rows) -> None:
         if m in ("heuristicv2", "passive"):
             continue
         for tag, eff in ((m, EFFORT_MAX.get(m, "max")), (f"{m}-min", "low")):
-            ds = [d for d in sorted(glob.glob(str(ROOT / f"results/hb_mf[12]/PersonaSonnet55-mswe/{tag}/{MAIN_CFG}/seed_*")))
-                  if Path(d, "run.json").exists()]
+            ds = main_runs(tag)
             ni, rev, gm, act, dms, cost = [], [], [], [], [], []
             for d in ds:
                 a = load(d)["result"]["agents"]["roaster_A"]
@@ -253,8 +260,7 @@ def all_firms() -> None:
     firms = ["farmer_A", "farmer_B", "roaster_A", "roaster_B", "retailer_A", "retailer_B"]
     lines = []
     for m in LLM + ["heuristicv2", "passive"]:
-        ds = [d for d in sorted(glob.glob(str(ROOT / f"results/hb_mf[12]/PersonaSonnet55-mswe/{m}/{MAIN_CFG}/seed_*")))
-              if Path(d, "run.json").exists()]
+        ds = main_runs(m)
         ag = [load(d)["result"]["agents"] for d in ds]
         v = [st.mean(a[f]["audit"]["annual"]["true_net_income"] for a in ag) for f in firms]
         if m == "heuristicv2":
